@@ -62,6 +62,61 @@ for (const x of [-1.05, 1.05]) {
 
 scene.add(car);
 
+
+// BALDRIVE live minimap
+
+const originLat = 46.53;
+const originLon = 6.63;
+
+const metersPerDegree = 111320;
+const longitudeScale = Math.cos(originLat * Math.PI / 180);
+
+const miniMap = L.map('minimap', {
+  zoomControl: false,
+  attributionControl: true
+}).setView([originLat, originLon], 15);
+
+// OpenStreetMap tiles
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '&copy; OpenStreetMap contributors',
+  maxZoom: 19
+}).addTo(miniMap);
+
+// Vehicle position
+const carMarker = L.circleMarker(
+  [originLat, originLon],
+  {
+    radius: 7,
+    color: '#ffffff',
+    weight: 2,
+    fillColor: '#ed963e',
+    fillOpacity: 1
+  }
+).addTo(miniMap);
+
+let mapFrame = 0;
+
+function updateMiniMap() {
+  const latitude = originLat - car.position.z / metersPerDegree;
+
+  const longitude = originLon +
+    car.position.x / (metersPerDegree * longitudeScale);
+
+  const position = [latitude, longitude];
+
+  carMarker.setLatLng(position);
+
+  // Update the map ten times per second
+  mapFrame++;
+
+  if (mapFrame % 6 === 0) {
+    miniMap.setView(position, 15, {
+      animate: false
+    });
+  }
+}
+
+
 // Controls
 const keys = {};
 
@@ -70,6 +125,8 @@ window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
 
 let speed = 0;
 const speedDisplay = document.getElementById('speed');
+
+renderer.render(scene, camera);
 
 // Game loop
 function animate() {
@@ -105,7 +162,7 @@ function animate() {
 
   renderer.render(scene, camera);
 }
-
+updateMiniMap();
 animate();
 
 // Resize
