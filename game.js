@@ -2,6 +2,7 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 import { createEnvironment } from './environment.js';
 
+async function startGame(){
 // Scene
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x87ceeb);
@@ -213,3 +214,9 @@ window.addEventListener('resize', () => {
 
 // Hide loading screen
 document.getElementById('loading').style.display = 'none';
+}
+
+document.getElementById('drive-button').addEventListener('click', async () => {
+  document.getElementById('garage-screen').style.display = 'none';
+  await startGame();
+});
