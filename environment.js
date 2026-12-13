@@ -68,6 +68,64 @@ export async function createEnvironment(scene) {
     const vertices = [];
     const indices = [];
 
+    const sidewalkVertices = [];
+const sidewalkIndices = [];
+
+function addSidewalks(points, roadWidth) {
+  const sidewalkWidth = 1.8;
+  const offset = roadWidth / 2 + sidewalkWidth / 2;
+
+  for (let i = 0; i < points.length - 1; i++) {
+    const a = convertCoordinates(points[i][0], points[i][1]);
+    const b = convertCoordinates(points[i + 1][0], points[i + 1][1]);
+
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
+    const length = Math.hypot(dx, dz);
+
+    if (length < 0.1) continue;
+
+    const nx = -dz / length;
+    const nz = dx / length;
+
+    for (const side of [-1, 1]) {
+      const innerA = {
+        x: a.x + nx * offset * side,
+        z: a.z + nz * offset * side
+      };
+
+      const outerA = {
+        x: a.x + nx * (offset + sidewalkWidth) * side,
+        z: a.z + nz * (offset + sidewalkWidth) * side
+      };
+
+      const innerB = {
+        x: b.x + nx * offset * side,
+        z: b.z + nz * offset * side
+      };
+
+      const outerB = {
+        x: b.x + nx * (offset + sidewalkWidth) * side,
+        z: b.z + nz * (offset + sidewalkWidth) * side
+      };
+
+      const start = sidewalkVertices.length / 3;
+
+      sidewalkVertices.push(
+        innerA.x, 0.04, innerA.z,
+        outerA.x, 0.04, outerA.z,
+        innerB.x, 0.04, innerB.z,
+        outerB.x, 0.04, outerB.z
+      );
+
+      sidewalkIndices.push(
+        start, start + 1, start + 2,
+        start + 1, start + 3, start + 2
+      );
+    }
+  }
+}
+
     function addRoad(points, width) {
       for (let i = 0; i < points.length - 1; i++) {
         const a = convertCoordinates(points[i][0], points[i][1]);
@@ -106,9 +164,33 @@ export async function createEnvironment(scene) {
 
       if (!geometry) continue;
 
-      if (geometry.type === 'LineString') {
-        addRoad(geometry.coordinates, width);
-      }
+     const hasSidewalks = [
+  'primary',
+  'secondary',
+  'tertiary',
+  'residential',
+  'unclassified',
+  'living_street',
+  'service'
+].includes(highway);
+
+if (geometry.type === 'LineString') {
+  addRoad(geometry.coordinates, width);
+
+  if (hasSidewalks) {
+    addSidewalks(geometry.coordinates, width);
+  }
+}
+
+if (geometry.type === 'MultiLineString') {
+  for (const line of geometry.coordinates) {
+    addRoad(line, width);
+
+    if (hasSidewalks) {
+      addSidewalks(line, width);
+    }
+  }
+}
 
       if (geometry.type === 'MultiLineString') {
         for (const line of geometry.coordinates) {
@@ -136,6 +218,30 @@ export async function createEnvironment(scene) {
     );
 
     scene.add(roads);
+
+    // Create sidewalks
+const sidewalkGeometry = new THREE.BufferGeometry();
+
+sidewalkGeometry.setAttribute(
+  'position',
+  new THREE.Float32BufferAttribute(sidewalkVertices, 3)
+);
+
+sidewalkGeometry.setIndex(sidewalkIndices);
+sidewalkGeometry.computeVertexNormals();
+
+const sidewalks = new THREE.Mesh(
+  sidewalkGeometry,
+  new THREE.MeshStandardMaterial({
+    color: 0x999999,
+    roughness: 1,
+    side: THREE.DoubleSide
+  })
+);
+
+scene.add(sidewalks);
+
+console.log('Sidewalk sections created:', sidewalkIndices.length / 6);
 
     console.log('Lausanne roads loaded:', data.features.length);
 
