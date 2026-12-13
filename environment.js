@@ -1,61 +1,154 @@
-import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
-export function createEnvironment(scene) {
-  //Ground
-  const ground = new THREE.mesh(
-    new THREE.PlaneGeometry(500, 500),
-    new THREE.MeshStandardMaterial({ color: 0x687b60})
+
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+
+export async function createEnvironment(scene) {
+
+  // Lausanne map origin
+  const originLat = 46.53;
+  const originLon = 6.63;
+
+  const metersPerDegree = 111320;
+  const longitudeScale = Math.cos(originLat * Math.PI / 180);
+
+  // Convert geographic coordinates into game coordinates
+  function convertCoordinates(lon, lat) {
+    return {
+      x: (lon - originLon) * metersPerDegree * longitudeScale,
+      z: -(lat - originLat) * metersPerDegree
+    };
+  }
+
+  // Ground
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(10000, 10000),
+    new THREE.MeshStandardMaterial({ color: 0x66785b })
   );
 
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.1;
   scene.add(ground);
 
-  //Roads
-  function makeRoad(x, z, width, length, rotation = 0) {
-    const road = new THREE.Mesh(
-      new THREE.PlaneGeometry(width, length),
-      new THREE.MeshStandardMaterial({ color: 0x35383d})
+  // Lighting
+  const sunlight = new THREE.DirectionalLight(0xffffff, 2);
+  sunlight.position.set(100, 200, 100);
+  scene.add(sunlight);
+
+  scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+
+  // Road widths in metres
+  const roadWidths = {
+    motorway: 14,
+    trunk: 12,
+    primary: 10,
+    secondary: 8,
+    tertiary: 7,
+    residential: 6,
+    unclassified: 5,
+    living_street: 4,
+    service: 4,
+    motorway_link: 7,
+    trunk_link: 7,
+    primary_link: 6,
+    secondary_link: 6,
+    tertiary_link: 5
+  };
+
+  // Load Lausanne road data
+  console.log('Loading Lausanne roads...');
+
+  try {
+    const response = await fetch('./maps/lausanne-roads.geojson');
+
+    if (!response.ok) {
+      throw new Error('Could not load Lausanne GeoJSON');
+    }
+
+    const data = await response.json();
+
+    const vertices = [];
+    const indices = [];
+
+    function addRoad(points, width) {
+      for (let i = 0; i < points.length - 1; i++) {
+
+        const a = convertCoordinates(points[i][0], points[i][1]);
+        const b = convertCoordinates(points[i + 1][0], points[i + 1][1]);
+
+        const dx = b.x - a.x;
+        const dz = b.z - a.z;
+        const length = Math.sqrt(dx * dx + dz * dz);
+
+        if (length < 0.01) continue;
+
+        const sideX = -dz / length * width / 2;
+        const sideZ = dx / length * width / 2;
+
+        const start = vertices.length / 3;
+
+        vertices.push(
+          a.x + sideX, 0.02, a.z + sideZ,
+          a.x - sideX, 0.02, a.z - sideZ,
+          b.x + sideX, 0.02, b.z + sideZ,
+          b.x - sideX, 0.02, b.z - sideZ
+        );
+
+        indices.push(
+          start, start + 1, start + 2,
+          start + 1, start + 3, start + 2
+        );
+      }
+    }
+
+    // Process roads
+    for (const feature of data.features) {
+
+      const properties = feature.properties || {};
+      const highway =
+        properties.highway ||
+        properties.tags?.highway;
+
+      const width = roadWidths[highway] || 5;
+
+      const geometry = feature.geometry;
+
+      if (!geometry) continue;
+
+      if (geometry.type === 'LineString') {
+        addRoad(geometry.coordinates, width);
+      }
+
+      if (geometry.type === 'MultiLineString') {
+        for (const line of geometry.coordinates) {
+          addRoad(line, width);
+        }
+      }
+    }
+
+    // Create one combined road mesh
+    const roadGeometry = new THREE.BufferGeometry();
+
+    roadGeometry.setAttribute(
+      'position',
+      new THREE.Float32BufferAttribute(vertices, 3)
     );
 
-    road.rotation.x = -Math.PI / 2;
-    road.rotation.z = rotation;
-    road.position.set(x, 0, z);
-    scene.add(road);
-  }
-  //Main roads
-  makeRoad(0, 0, 12, 300);
-  makeRoad(0, 0, 300, 12, Math.PI / 2);
+    roadGeometry.setIndex(indices);
+    roadGeometry.computeVertexNormals();
 
-  //Buildings
-  function makeBuilding(x, z, width, height, depth) {
-    const building = new THREE.Mesh(
-      new THREE.BoxGeometry(width, height, depth), 
+    const roads = new THREE.Mesh(
+      roadGeometry,
       new THREE.MeshStandardMaterial({
-        color: 0xd5c5aa
+        color: 0x35383d,
+        side: THREE.DoubleSide
       })
     );
-    building.position.set(x, height / 2, z);
-    scene.add(building);
+
+    scene.add(roads);
+
+    console.log('Lausanne roads loaded:', data.features.length);
+
+  } catch (error) {
+    console.error('Map loading failed:', error);
+    alert('Could not load Lausanne map. Check the maps folder.');
   }
-
-  for (let i = -100; i <= 100; i += 30) {
-    makeBuilding(-22, i, 18, 18, 20);
-    makeBuilding(22, i, 18, 25, 20);
-    makeBuilding(i, -22, 20, 15, 18);
-    makeBuilding(i, 22, 20, 20, 18);
-  }
-
-  //Lighting
-  const sunlight = new THREE.DirectionalLight(0xffffff, 2);
-  sunlight.postion.set(50, 100, 50);
-  scene.ad(sunlight);
-
-  scene.add(new THREE.AmbientLight(0xffffff, 0.6));
 }
-
-
-
-
-
-
-    
