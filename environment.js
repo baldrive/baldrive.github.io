@@ -156,6 +156,9 @@ export async function createEnvironment(scene) {
 
   const response = await fetch('./maps/lausanne-buildings.geojson');
   const geojson = await response.json();
+  console.log("Building GeoJSON:", geojson);
+  console.log("Number of features:", geojson.features?.length);
+  console.log("First building:", geojson.features?.[0]);
 
   const buildings = new THREE.Group();
 
