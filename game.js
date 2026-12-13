@@ -158,7 +158,7 @@ function animate() {
   speedDisplay.textContent = Math.round(Math.abs(speed) * 80);
 
   renderer.render(scene, camera);
-}
+
   speedDisplay.textContent = Math.round(Math.abs(speed) * 80);
 
   updateMiniMap();
