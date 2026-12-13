@@ -162,7 +162,13 @@ function animate() {
 
   renderer.render(scene, camera);
 }
-updateMiniMap();
+  speedDisplay.textContent = Math.round(Math.abs(speed) * 80);
+
+  updateMiniMap();
+
+  renderer.render(scene, camera);
+}
+
 animate();
 
 // Resize
