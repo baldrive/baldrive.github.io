@@ -164,7 +164,6 @@ function animate() {
   updateMiniMap();
 
   renderer.render(scene, camera);
-}
 
 animate();
 
