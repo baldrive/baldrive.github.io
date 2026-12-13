@@ -303,3 +303,8 @@ document.getElementById('drive-button').addEventListener('click', async () => {
   document.getElementById('garage-screen').style.display = 'none';
   await startGame();
 });
+
+document.getElementById('drive-button').addEventListener('click', async () => {
+  document.getElementById('garage-screen').style.display = 'none';
+  await startGame();
+});
