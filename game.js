@@ -176,6 +176,12 @@ const originLon = 6.63;
 const metersPerDegree = 111320;
 const longitudeScale = Math.cos(originLat * Math.PI / 180);
 
+const minimapElement = document.getElementById('minimap');
+
+if (minimapElement._leaflet_id) {
+  delete minimapElement._leaflet_id;
+}
+
 const miniMap = L.map('minimap', {
   zoomControl: true
 }).setView([originLat, originLon], 15);
