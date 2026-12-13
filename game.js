@@ -25,7 +25,7 @@ renderer.shadowMap.enabled = true;
 document.body.appendChild(renderer.domElement);
 
 // Environment
-createEnvironment(scene);
+await createEnvironment(scene);
 
 // Car
 const car = new THREE.Group();
