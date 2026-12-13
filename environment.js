@@ -405,6 +405,8 @@ export async function createEnvironment(scene) {
 
     console.log('Lausanne buildings loaded:', buildingCount);
 
+    console.log('THIS IS THE NEW ENVIRONMENT.JS')
+
   } catch (error) {
     console.error('Building loading failed:', error);
   }
