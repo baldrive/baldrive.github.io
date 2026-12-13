@@ -299,11 +299,28 @@ window.addEventListener('resize', () => {
 document.getElementById('loading').style.display = 'none';
 }
 
-document.getElementById('drive-button').addEventListener('click', async () => {
-  document.getElementById('garage-screen').style.display = 'none';
-  await startGame();
-});
+// Start the showroom preview
+createGaragePreview();
 
+// DRIVE button
+const driveButton = document.getElementById('drive-button');
+
+if (driveButton) {
+  driveButton.addEventListener('click', async () => {
+    driveButton.disabled = true;
+
+    try {
+      document.getElementById('garage-screen').style.display = 'none';
+      await startGame();
+    } catch (error) {
+      console.error('Could not start BALDRIVE:', error);
+      document.getElementById('garage-screen').style.display = 'flex';
+      driveButton.disabled = false;
+    }
+  });
+} else {
+  console.error('DRIVE button not found!');
+}
 document.getElementById('drive-button').addEventListener('click', async () => {
   document.getElementById('garage-screen').style.display = 'none';
   await startGame();
