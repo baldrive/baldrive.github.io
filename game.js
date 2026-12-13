@@ -104,18 +104,14 @@ function updateMiniMap() {
 
   const position = [latitude, longitude];
 
+  console.log("Minimap update:", position);
+
   carMarker.setLatLng(position);
 
-  // Update the map ten times per second
-  mapFrame++;
-
-  if (mapFrame % 6 === 0) {
-    miniMap.setView(position, 15, {
-      animate: false
-    });
-  }
+  miniMap.panTo(position, {
+    animate: false
+  });
 }
-
 
 // Controls
 const keys = {};
