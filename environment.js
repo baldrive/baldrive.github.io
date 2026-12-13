@@ -16,9 +16,8 @@ export async function createEnvironment(scene) {
       x: (lon - originLon) * metersPerDegree * longitudeScale,
       z: -(lat - originLat) * metersPerDegree
     };
-    await loadBuildings(scene);
   }
-
+ await loadBuildings(scene);
   // Ground
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(10000, 10000),
