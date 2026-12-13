@@ -1,3 +1,118 @@
-import { createEnvironment} from "./environment.js";
 
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+import { createEnvironment } from './environment.js';
+
+// Create scene
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.Fog(0x87ceeb, 100, 400);
+
+// Camera
+const camera = new THREE.PerspectiveCamera(
+  70,
+  window.innerWidth / window.innerHeight,
+  0.1,
+  1000
+);
+
+camera.position.set(0, 6, 12);
+
+// Renderer
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+document.body.appendChild(renderer.domElement);
+
+// Environment
 createEnvironment(scene);
+
+// Car
+const car = new THREE.Group();
+
+const body = new THREE.Mesh(
+  new THREE.BoxGeometry(2, 0.8, 4),
+  new THREE.MeshStandardMaterial({ color: 0x164b83 })
+);
+
+body.position.y = 0.8;
+car.add(body);
+
+const cabin = new THREE.Mesh(
+  new THREE.BoxGeometry(1.5, 0.8, 1.8),
+  new THREE.MeshStandardMaterial({ color: 0x9bc9df })
+);
+
+cabin.position.set(0, 1.5, -0.2);
+car.add(cabin);
+
+// Wheels
+for (const x of [-1.05, 1.05]) {
+  for (const z of [-1.25, 1.25]) {
+    const wheel = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.4, 0.4, 0.25, 20),
+      new THREE.MeshStandardMaterial({ color: 0x151515 })
+    );
+
+    wheel.rotation.z = Math.PI / 2;
+    wheel.position.set(x, 0.4, z);
+    car.add(wheel);
+  }
+}
+
+scene.add(car);
+
+// Controls
+const keys = {};
+
+window.addEventListener('keydown', e => keys[e.key.toLowerCase()] = true);
+window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+
+let speed = 0;
+const speedDisplay = document.getElementById('speed');
+
+// Game loop
+function animate() {
+  requestAnimationFrame(animate);
+
+  if (keys.w || keys.arrowup) speed += 0.012;
+  else if (keys.s || keys.arrowdown) speed -= 0.012;
+  else speed *= 0.98;
+
+  speed = THREE.MathUtils.clamp(speed, -0.5, 1.2);
+
+  if (keys.space) speed *= 0.9;
+
+  if (Math.abs(speed) > 0.001) {
+    if (keys.a || keys.arrowleft) car.rotation.y += 0.025;
+    if (keys.d || keys.arrowright) car.rotation.y -= 0.025;
+  }
+
+  car.translateZ(-speed);
+
+  camera.position.lerp(
+    new THREE.Vector3(
+      car.position.x + Math.sin(car.rotation.y) * 12,
+      car.position.y + 6,
+      car.position.z + Math.cos(car.rotation.y) * 12
+    ),
+    0.08
+  );
+
+  camera.lookAt(car.position);
+
+  speedDisplay.textContent = Math.round(Math.abs(speed) * 80);
+
+  renderer.render(scene, camera);
+}
+
+animate();
+
+// Resize
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+document.getElementById('loading').style.display = 'none';
