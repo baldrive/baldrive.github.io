@@ -2,6 +2,89 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 import { createEnvironment } from './environment.js';
 
+// 3D GARAGE PREVIEW
+function createGaragePreview() {
+  const container = document.getElementById('garage-preview');
+
+  if (!container) {
+    console.error('garage-preview element not found!');
+    return;
+  }
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x18283b);
+
+  const camera = new THREE.PerspectiveCamera(
+    45,
+    container.clientWidth / container.clientHeight,
+    0.1,
+    100
+  );
+  camera.position.set(5, 3, 6);
+  camera.lookAt(0, 1, 0);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(container.clientWidth, container.clientHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  container.appendChild(renderer.domElement);
+
+  // Lighting
+  scene.add(new THREE.AmbientLight(0xffffff, 1.5));
+
+  const light = new THREE.DirectionalLight(0xffffff, 2);
+  light.position.set(5, 8, 5);
+  scene.add(light);
+
+  // Showroom floor
+  const floor = new THREE.Mesh(
+    new THREE.PlaneGeometry(30, 30),
+    new THREE.MeshStandardMaterial({ color: 0x303b49 })
+  );
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = -0.02;
+  scene.add(floor);
+
+  // Car
+  const car = new THREE.Group();
+
+  const body = new THREE.Mesh(
+    new THREE.BoxGeometry(2, 0.8, 4),
+    new THREE.MeshStandardMaterial({ color: 0x164b83, metalness: 0.5, roughness: 0.3 })
+  );
+  body.position.y = 0.8;
+  car.add(body);
+
+  const cabin = new THREE.Mesh(
+    new THREE.BoxGeometry(1.5, 0.8, 1.8),
+    new THREE.MeshStandardMaterial({ color: 0x9bc9df, metalness: 0.2, roughness: 0.2 })
+  );
+  cabin.position.set(0, 1.5, -0.2);
+  car.add(cabin);
+
+  for (const x of [-1.05, 1.05]) {
+    for (const z of [-1.25, 1.25]) {
+      const wheel = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.4, 0.4, 0.25, 24),
+        new THREE.MeshStandardMaterial({ color: 0x151515 })
+      );
+      wheel.rotation.z = Math.PI / 2;
+      wheel.position.set(x, 0.4, z);
+      car.add(wheel);
+    }
+  }
+
+  scene.add(car);
+
+  // Rotate the car
+  function animatePreview() {
+    requestAnimationFrame(animatePreview);
+    car.rotation.y += 0.005;
+    renderer.render(scene, camera);
+  }
+
+  animatePreview();
+}
+
 async function startGame(){
 // Scene
 const scene = new THREE.Scene();
