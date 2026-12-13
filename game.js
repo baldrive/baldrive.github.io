@@ -126,6 +126,7 @@ renderer.render(scene, camera);
 
 // Game loop
 function animate() {
+  console.log("ANIMATION RUNNING");
   requestAnimationFrame(animate);
 
   if (keys.w || keys.arrowup) speed += 0.012;
