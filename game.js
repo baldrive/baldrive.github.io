@@ -2,19 +2,15 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 import { createEnvironment } from './environment.js';
 
-// Create scene
+// Scene
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x87ceeb);
 scene.fog = new THREE.Fog(0x87ceeb, 100, 400);
 
 // Camera
 const camera = new THREE.PerspectiveCamera(
-  70,
-  window.innerWidth / window.innerHeight,
-  0.1,
-  1000
+  70, window.innerWidth / window.innerHeight, 0.1, 1000
 );
-
 camera.position.set(0, 6, 12);
 
 // Renderer
@@ -34,7 +30,6 @@ const body = new THREE.Mesh(
   new THREE.BoxGeometry(2, 0.8, 4),
   new THREE.MeshStandardMaterial({ color: 0x164b83 })
 );
-
 body.position.y = 0.8;
 car.add(body);
 
@@ -42,7 +37,6 @@ const cabin = new THREE.Mesh(
   new THREE.BoxGeometry(1.5, 0.8, 1.8),
   new THREE.MeshStandardMaterial({ color: 0x9bc9df })
 );
-
 cabin.position.set(0, 1.5, -0.2);
 car.add(cabin);
 
@@ -53,7 +47,6 @@ for (const x of [-1.05, 1.05]) {
       new THREE.CylinderGeometry(0.4, 0.4, 0.25, 20),
       new THREE.MeshStandardMaterial({ color: 0x151515 })
     );
-
     wheel.rotation.z = Math.PI / 2;
     wheel.position.set(x, 0.4, z);
     car.add(wheel);
@@ -62,27 +55,21 @@ for (const x of [-1.05, 1.05]) {
 
 scene.add(car);
 
-
-// BALDRIVE live minimap
-
+// Minimap
 const originLat = 46.53;
 const originLon = 6.63;
-
 const metersPerDegree = 111320;
 const longitudeScale = Math.cos(originLat * Math.PI / 180);
 
 const miniMap = L.map('minimap', {
-  zoomControl: false,
-  attributionControl: true
+  zoomControl: false
 }).setView([originLat, originLon], 15);
 
-// OpenStreetMap tiles
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
   attribution: '&copy; OpenStreetMap contributors',
   maxZoom: 19
 }).addTo(miniMap);
 
-// Vehicle position
 const carMarker = L.circleMarker(
   [originLat, originLon],
   {
@@ -94,39 +81,33 @@ const carMarker = L.circleMarker(
   }
 ).addTo(miniMap);
 
-let mapFrame = 0;
-
 function updateMiniMap() {
   const latitude = originLat - car.position.z / metersPerDegree;
-
   const longitude = originLon +
     car.position.x / (metersPerDegree * longitudeScale);
 
   const position = [latitude, longitude];
 
-  console.log("Minimap update:", position);
-
   carMarker.setLatLng(position);
-
-  miniMap.panTo(position, {
-    animate: false
-  });
+  miniMap.panTo(position, { animate: false });
 }
 
 // Controls
 const keys = {};
 
-window.addEventListener('keydown', e => keys[e.key.toLowerCase()] = true);
-window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+window.addEventListener('keydown', e => {
+  keys[e.key.toLowerCase()] = true;
+});
+
+window.addEventListener('keyup', e => {
+  keys[e.key.toLowerCase()] = false;
+});
 
 let speed = 0;
 const speedDisplay = document.getElementById('speed');
 
-renderer.render(scene, camera);
-
 // Game loop
 function animate() {
-  console.log("ANIMATION RUNNING");
   requestAnimationFrame(animate);
 
   if (keys.w || keys.arrowup) speed += 0.012;
@@ -157,14 +138,10 @@ function animate() {
 
   speedDisplay.textContent = Math.round(Math.abs(speed) * 80);
 
-  renderer.render(scene, camera);
-
-  speedDisplay.textContent = Math.round(Math.abs(speed) * 80);
-
   updateMiniMap();
-
   renderer.render(scene, camera);
 }
+
 animate();
 
 // Resize
@@ -174,4 +151,5 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
+// Hide loading screen
 document.getElementById('loading').style.display = 'none';
