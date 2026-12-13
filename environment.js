@@ -151,67 +151,28 @@ export async function createEnvironment(scene) {
     console.error('Lausanne roads failed to load:', error);
   }
 
-    async function loadBuildings(scene) {
-  console.log("Loading Lausanne buildings...");
+  async function loadBuildings(scene) {
+  try {
+    console.log("Loading Lausanne buildings...");
 
-  const response = await fetch('./maps/lausanne-buildings.geojson');
-  const geojson = await response.json();
-  console.log("Building GeoJSON:", geojson);
-  console.log("Number of features:", geojson.features?.length);
-  console.log("First building:", geojson.features?.[0]);
+    const response = await fetch('./maps/lausanne-buildings.geojson');
 
-  const buildings = new THREE.Group();
+    if (!response.ok) {
+      throw new Error(`HTTP error: ${response.status}`);
+    }
 
-  const originLat = 46.53;
-  const originLon = 6.63;
-  const scale = 111320;
-  const lonScale = Math.cos(originLat * Math.PI / 180);
+    const geojson = await response.json();
 
-  geojson.features.forEach(feature => {
-    const coordinates = feature.geometry.coordinates;
+    const buildings = new THREE.Group();
 
-    if (!coordinates || !coordinates.length) return;
+    // Keep your existing building creation code here.
 
-    const polygon = coordinates[0];
+    scene.add(buildings);
 
-    const shape = new THREE.Shape();
+    console.log("Lausanne buildings loaded:", buildings.children.length);
 
-    polygon.forEach((point, index) => {
-      const x = (point[0] - originLon) * scale * lonScale;
-      const z = -(point[1] - originLat) * scale;
-
-      if (index === 0) shape.moveTo(x, z);
-      else shape.lineTo(x, z);
-    });
-
-    const height = Number(feature.properties?.['height']) ||
-                   Number(feature.properties?.['building:levels']) * 3 ||
-                   9;
-
-    const geometry = new THREE.ExtrudeGeometry(shape, {
-      depth: height,
-      bevelEnabled: false
-    });
-
-    const material = new THREE.MeshStandardMaterial({
-      color: 0xb7b7b7,
-      roughness: 0.9
-    });
-
-    const building = new THREE.Mesh(geometry, material);
-    building.rotation.x = -Math.PI / 2;
-    building.position.y = 0;
-
-    buildings.add(building);
-  });
-
-  scene.add(buildings);
-
-  console.log("Lausanne buildings loaded:", buildings.children.length);
-}
-  
-  catch (error) {
-    console.error('Map loading failed:', error);
-    alert('Could not load Lausanne map. Check the maps folder.');
+  } catch (error) {
+    console.error('Building loading failed:', error);
+    alert('Could not load Lausanne buildings.');
   }
 }
