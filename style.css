@@ -136,4 +136,47 @@ header {
     font-size: 10px;
   }
 }
+  
+/* BALDRIVE minimap */
+
+#minimap {
+  position: fixed;
+  bottom: 25px;
+  left: 25px;
+  width: 230px;
+  height: 165px;
+  z-index: 5;
+  border: 3px solid white;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #ddd;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+}
+
+/* Move controls above the minimap */
+
+#controls {
+  bottom: 205px;
+  left: 25px;
+}
+
+.leaflet-control-attribution {
+  font-size: 8px !important;
+}
+
+@media (max-width: 600px) {
+  #minimap {
+    width: 165px;
+    height: 125px;
+    bottom: 12px;
+    left: 12px;
+  }
+
+  #controls {
+    bottom: 150px;
+    left: 12px;
+  }
+}
+
+
 
