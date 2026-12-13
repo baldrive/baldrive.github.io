@@ -424,5 +424,5 @@ export async function createEnvironment(scene) {
     console.error('Building loading failed:', error);
   }
 
-  console.log('BALDRIVE environment loaded!');
+  console.log('New BALDRIVE environment loaded!');
 }
