@@ -17,7 +17,7 @@ export async function createEnvironment(scene) {
       z: -(lat - originLat) * metersPerDegree
     };
   }
- await loadBuildings(scene);
+
   // Ground
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(10000, 10000),
@@ -53,14 +53,14 @@ export async function createEnvironment(scene) {
     tertiary_link: 5
   };
 
-  // Load Lausanne road data
+  // Load roads
   console.log('Loading Lausanne roads...');
 
   try {
     const response = await fetch('./maps/lausanne-roads.geojson');
 
     if (!response.ok) {
-      throw new Error('Could not load Lausanne GeoJSON');
+      throw new Error('Could not load Lausanne roads: ' + response.status);
     }
 
     const data = await response.json();
@@ -70,7 +70,6 @@ export async function createEnvironment(scene) {
 
     function addRoad(points, width) {
       for (let i = 0; i < points.length - 1; i++) {
-
         const a = convertCoordinates(points[i][0], points[i][1]);
         const b = convertCoordinates(points[i + 1][0], points[i + 1][1]);
 
@@ -99,16 +98,10 @@ export async function createEnvironment(scene) {
       }
     }
 
-    // Process roads
     for (const feature of data.features) {
-
       const properties = feature.properties || {};
-      const highway =
-        properties.highway ||
-        properties.tags?.highway;
-
+      const highway = properties.highway || properties.tags?.highway;
       const width = roadWidths[highway] || 5;
-
       const geometry = feature.geometry;
 
       if (!geometry) continue;
@@ -124,7 +117,6 @@ export async function createEnvironment(scene) {
       }
     }
 
-    // Create one combined road mesh
     const roadGeometry = new THREE.BufferGeometry();
 
     roadGeometry.setAttribute(
@@ -147,32 +139,103 @@ export async function createEnvironment(scene) {
 
     console.log('Lausanne roads loaded:', data.features.length);
 
-   } catch (error) {
-    console.error('Lausanne roads failed to load:', error);
+  } catch (error) {
+    console.error('Road loading failed:', error);
   }
 
-  async function loadBuildings(scene) {
-  try {
-    console.log("Loading Lausanne buildings...");
+  // Load buildings
+  console.log('Loading Lausanne buildings...');
 
+  try {
     const response = await fetch('./maps/lausanne-buildings.geojson');
 
     if (!response.ok) {
-      throw new Error(`HTTP error: ${response.status}`);
+      throw new Error('Could not load buildings: ' + response.status);
     }
 
     const geojson = await response.json();
-
     const buildings = new THREE.Group();
 
-    // Keep your existing building creation code here.
+    let buildingCount = 0;
+
+    function addBuilding(ring, properties) {
+      if (!ring || ring.length < 4) return;
+
+      const shape = new THREE.Shape();
+
+      ring.forEach((point, index) => {
+        const position = convertCoordinates(point[0], point[1]);
+
+        // Shape's local Y is inverted so extrusion points upwards
+        const x = position.x;
+        const y = -position.z;
+
+        if (index === 0) {
+          shape.moveTo(x, y);
+        } else {
+          shape.lineTo(x, y);
+        }
+      });
+
+      const heightValue = parseFloat(
+        properties.height || properties['building:height']
+      );
+
+      const levelsValue = parseFloat(
+        properties['building:levels']
+      );
+
+      const height =
+        Number.isFinite(heightValue) && heightValue > 0
+          ? heightValue
+          : Number.isFinite(levelsValue) && levelsValue > 0
+            ? levelsValue * 3
+            : 9;
+
+      const geometry = new THREE.ExtrudeGeometry(shape, {
+        depth: height,
+        bevelEnabled: false
+      });
+
+      const material = new THREE.MeshStandardMaterial({
+        color: 0xb7b7b7,
+        roughness: 0.9,
+        side: THREE.DoubleSide
+      });
+
+      const building = new THREE.Mesh(geometry, material);
+
+      building.rotation.x = -Math.PI / 2;
+      building.position.y = 0;
+      building.castShadow = true;
+      building.receiveShadow = true;
+
+      buildings.add(building);
+      buildingCount++;
+    }
+
+    for (const feature of geojson.features || []) {
+      if (!feature.geometry) continue;
+
+      const properties = feature.properties || {};
+      const geometry = feature.geometry;
+
+      if (geometry.type === 'Polygon') {
+        addBuilding(geometry.coordinates[0], properties);
+      }
+
+      if (geometry.type === 'MultiPolygon') {
+        for (const polygon of geometry.coordinates) {
+          addBuilding(polygon[0], properties);
+        }
+      }
+    }
 
     scene.add(buildings);
 
-    console.log("Lausanne buildings loaded:", buildings.children.length);
+    console.log('Lausanne buildings loaded:', buildingCount);
 
   } catch (error) {
     console.error('Building loading failed:', error);
-    alert('Could not load Lausanne buildings.');
   }
 }
