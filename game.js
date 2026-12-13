@@ -53,6 +53,28 @@ for (const x of [-1.05, 1.05]) {
   }
 }
 
+// Indicator lights
+const indicatorMaterial = new THREE.MeshStandardMaterial({
+  color: 0xff8800,
+  emissive: 0xff8800,
+  emissiveIntensity: 0
+});
+
+const indicators = [];
+
+for (const x of [-0.85, 0.85]) {
+  for (const z of [-2.01, 2.01]) {
+    const light = new THREE.Mesh(
+      new THREE.BoxGeometry(0.18, 0.16, 0.08),
+      indicatorMaterial.clone()
+    );
+
+    light.position.set(x, 0.85, z);
+    car.add(light);
+    indicators.push({ light, side: x < 0 ? 'left' : 'right' });
+  }
+}
+
 scene.add(car);
 
 // Minimap
