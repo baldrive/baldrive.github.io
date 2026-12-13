@@ -1,1 +1,41 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101923">
+  <title>BALDRIVE — European Driving Simulator</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <div id="loading">LOADING BALDRIVE...</div>
+
+  <div id="game-ui">
+    <header>
+      <div class="brand">
+        <h1>BALDRIVE</h1>
+        <span>EUROPEAN DRIVING SIMULATOR</span>
+      </div>
+      <div class="status">FREE ROAM</div>
+    </header>
+
+    <div id="speedometer">
+      <strong id="speed">0</strong>
+      <span>KM/H</span>
+    </div>
+
+    <div id="controls">
+      <b>CONTROLS</b>
+      <p>W / ↑ — Accelerate</p>
+      <p>S / ↓ — Reverse</p>
+      <p>A / ← — Turn left</p>
+      <p>D / → — Turn right</p>
+      <p>SPACE — Brake</p>
+    </div>
+  </div>
+
+  <script type="module" src="game.js"></script>
+</body>
+</html>
