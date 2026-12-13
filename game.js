@@ -4,6 +4,15 @@ import { createEnvironment } from './environment.js';
 
 // 3D GARAGE PREVIEW
 function createGaragePreview() {
+
+  console.log("GARAGE PREVIEW STARTED");
+
+const container = document.getElementById('garage-preview');
+
+console.log("Preview container:", container);
+console.log("Preview dimensions:", container?.clientWidth, container?.clientHeight);
+
+  
   const container = document.getElementById('garage-preview');
 
   if (!container) {
