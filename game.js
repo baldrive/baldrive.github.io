@@ -13,7 +13,7 @@ console.log("Preview container:", container);
 console.log("Preview dimensions:", container?.clientWidth, container?.clientHeight);
 
   
-  const container = document.getElementById('garage-preview');
+  
 
   if (!container) {
     console.error('garage-preview element not found!');
