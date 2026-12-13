@@ -62,8 +62,10 @@ const metersPerDegree = 111320;
 const longitudeScale = Math.cos(originLat * Math.PI / 180);
 
 const miniMap = L.map('minimap', {
-  zoomControl: false
+  zoomControl: true
 }).setView([originLat, originLon], 15);
+
+miniMap.zoomControl.setPosition('topright');
 
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
   attribution: '&copy; OpenStreetMap contributors',
