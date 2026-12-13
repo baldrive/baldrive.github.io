@@ -147,7 +147,7 @@ export async function createEnvironment(scene) {
 
     console.log('Lausanne roads loaded:', data.features.length);
 
-  } 
+  }
 
     async function loadBuildings(scene) {
   console.log("Loading Lausanne buildings...");
