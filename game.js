@@ -128,6 +128,25 @@ window.addEventListener('keyup', e => {
 });
 
 let speed = 0;
+
+let indicator = 'off';
+let indicatorTimer = 0;
+let indicatorOn = false;
+
+function toggleIndicator(side) {
+  indicator = indicator === side ? 'off' : side;
+}
+
+window.addEventListener('keydown', e => {
+  const key = e.key.toLowerCase();
+
+  if (key === 'q') toggleIndicator('left');
+  if (key === 'e') toggleIndicator('right');
+  if (key === 'h') toggleIndicator(
+    indicator === 'hazard' ? 'off' : 'hazard'
+  );
+});
+
 const speedDisplay = document.getElementById('speed');
 
 // Game loop
@@ -163,6 +182,23 @@ function animate() {
   speedDisplay.textContent = Math.round(Math.abs(speed) * 80);
 
   updateMiniMap();
+
+  indicatorTimer++;
+
+if (indicatorTimer >= 30) {
+  indicatorTimer = 0;
+  indicatorOn = !indicatorOn;
+}
+
+indicators.forEach(({ light, side }) => {
+  const active =
+    indicator === 'hazard' ||
+    indicator === side;
+
+  light.material.emissiveIntensity =
+    active && indicatorOn ? 3 : 0;
+});
+  
   renderer.render(scene, camera);
 }
 
