@@ -2,7 +2,7 @@
   "type": "FeatureCollection",
   "generator": "overpass-turbo",
   "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL.",
-  "timestamp": "2026-12-13T18:21:05Z",
+  "timestamp": "2026-12-14T19:01:21Z",
   "features": [
     {
       "type": "Feature",
@@ -16954,19 +16954,23 @@
         "@id": "node/12459677878",
         "bench": "yes",
         "bin": "yes",
+        "bus": "yes",
+        "highway": "bus_stop",
         "lit": "yes",
-        "name": "Dorigny",
+        "name": "Campus Santé",
+        "network": "Mobilis",
+        "network:short": "CTV",
+        "network:wikidata": "Q2394222",
+        "operator": "TL",
         "public_transport": "platform",
-        "shelter": "yes",
-        "tactile_paving": "no",
-        "uic_name": "Chavannes-R., Dorigny",
+        "uic_name": "Chavannes-R., Campus Santé",
         "uic_ref": "8595602"
       },
       "geometry": {
         "type": "Point",
         "coordinates": [
-          6.5838508,
-          46.5267681
+          6.5838609,
+          46.5267676
         ]
       }
     },
@@ -16977,60 +16981,16 @@
         "@id": "node/12459677879",
         "bench": "yes",
         "bin": "yes",
-        "lit": "no",
-        "name": "Dorigny",
-        "public_transport": "platform",
-        "shelter": "yes",
-        "tactile_paving": "no",
-        "uic_name": "Chavannes-R., Dorigny",
-        "uic_ref": "8595602"
-      },
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
-          6.5841901,
-          46.5268198
-        ]
-      }
-    },
-    {
-      "type": "Feature",
-      "id": "node/12459701271",
-      "properties": {
-        "@id": "node/12459701271",
-        "bench": "yes",
-        "bin": "yes",
+        "bus": "yes",
         "highway": "bus_stop",
         "lit": "yes",
-        "name": "Dorigny",
+        "name": "Campus Santé",
+        "network": "Mobilis",
+        "network:short": "CTV",
+        "network:wikidata": "Q2394222",
+        "operator": "TL",
         "public_transport": "platform",
-        "shelter": "yes",
-        "tactile_paving": "no",
-        "uic_name": "Chavannes-R., Dorigny",
-        "uic_ref": "8595602"
-      },
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
-          6.5838508,
-          46.5267681
-        ]
-      }
-    },
-    {
-      "type": "Feature",
-      "id": "node/12459701272",
-      "properties": {
-        "@id": "node/12459701272",
-        "bench": "yes",
-        "bin": "yes",
-        "highway": "bus_stop",
-        "lit": "no",
-        "name": "Dorigny",
-        "public_transport": "platform",
-        "shelter": "yes",
-        "tactile_paving": "no",
-        "uic_name": "Chavannes-R., Dorigny",
+        "uic_name": "Chavannes-R., Campus Santé",
         "uic_ref": "8595602"
       },
       "geometry": {
@@ -17583,6 +17543,36 @@
     },
     {
       "type": "Feature",
+      "id": "node/14079463668",
+      "properties": {
+        "@id": "node/14079463668",
+        "bench": "yes",
+        "bin": "yes",
+        "bus": "yes",
+        "ele": "410",
+        "highway": "bus_stop",
+        "lit": "yes",
+        "name": "Simplon",
+        "network": "Mobilis",
+        "network:wikidata": "Q2394222",
+        "operator": "TL",
+        "public_transport": "platform",
+        "shelter": "no",
+        "tactile_paving": "no",
+        "trolleybus": "yes",
+        "uic_name": "Renens VD, Simplon",
+        "uic_ref": "8510400"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          6.5816704,
+          46.5344739
+        ]
+      }
+    },
+    {
+      "type": "Feature",
       "id": "node/14089924795",
       "properties": {
         "@id": "node/14089924795",
@@ -17715,6 +17705,36 @@
         "coordinates": [
           6.6714194,
           46.5416388
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "node/14487704203",
+      "properties": {
+        "@id": "node/14487704203",
+        "bench": "no",
+        "bin": "no",
+        "bus": "yes",
+        "ele": "410",
+        "highway": "bus_stop",
+        "lit": "yes",
+        "name": "Simplon",
+        "network": "Mobilis",
+        "network:wikidata": "Q2394222",
+        "operator": "TL",
+        "public_transport": "platform",
+        "shelter": "no",
+        "tactile_paving": "no",
+        "trolleybus": "yes",
+        "uic_name": "Renens VD, Simplon",
+        "uic_ref": "8510400"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          6.5819192,
+          46.5342988
         ]
       }
     }
