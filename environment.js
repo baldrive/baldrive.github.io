@@ -424,5 +424,235 @@ export async function createEnvironment(scene) {
     console.error('Building loading failed:', error);
   }
 
+  
+  // =====================================
+  // LOAD REAL LAUSANNE BUS STOPS
+  // =====================================
+
+  console.log('Loading Lausanne bus stops...');
+
+  try {
+    const response = await fetch('./maps/lausanne-bus-stops.geojson');
+
+    if (!response.ok) {
+      throw new Error('Bus stop file error: ' + response.status);
+    }
+
+    const geojson = await response.json();
+    const busStops = new THREE.Group();
+
+    const poleMaterial = new THREE.MeshStandardMaterial({
+      color: 0x33383d,
+      metalness: 0.65,
+      roughness: 0.4
+    });
+
+    const signMaterial = new THREE.MeshStandardMaterial({
+      color: 0xffd500,
+      roughness: 0.7
+    });
+
+    const glassMaterial = new THREE.MeshStandardMaterial({
+      color: 0x9ed9e8,
+      transparent: true,
+      opacity: 0.38,
+      roughness: 0.2,
+      side: THREE.DoubleSide
+    });
+
+    const roofMaterial = new THREE.MeshStandardMaterial({
+      color: 0x303944,
+      roughness: 0.65
+    });
+
+    const benchMaterial = new THREE.MeshStandardMaterial({
+      color: 0x795b40,
+      roughness: 0.8
+    });
+
+    function makeStopNameTexture(name) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 128;
+
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#ffd500';
+      ctx.fillRect(0, 0, 512, 128);
+
+      ctx.fillStyle = '#17202a';
+      ctx.font = 'bold 35px Arial';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      let text = name || 'BUS STOP';
+
+      while (
+        ctx.measureText(text).width > 470 &&
+        text.length > 5
+      ) {
+        ctx.font = 'bold 27px Arial';
+        break;
+      }
+
+      ctx.fillText(text, 256, 64, 470);
+
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+
+      return texture;
+    }
+
+    function addBusStop(feature) {
+      if (
+        !feature.geometry ||
+        feature.geometry.type !== 'Point'
+      ) return;
+
+      const properties = feature.properties || {};
+      const tags = properties.tags || {};
+
+      const getTag = key =>
+        properties[key] ?? tags[key];
+
+      const name =
+        getTag('name') ||
+        getTag('local_ref') ||
+        'Bus stop';
+
+      const position = convertCoordinates(
+        feature.geometry.coordinates[0],
+        feature.geometry.coordinates[1]
+      );
+
+      const stop = new THREE.Group();
+
+      stop.position.set(position.x, 0.07, position.z);
+
+      // BUS STOP POLE
+      const pole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.055, 0.055, 2.4, 10),
+        poleMaterial
+      );
+
+      pole.position.y = 1.2;
+      stop.add(pole);
+
+      // YELLOW SIGN
+      const sign = new THREE.Mesh(
+        new THREE.BoxGeometry(0.75, 0.75, 0.08),
+        signMaterial
+      );
+
+      sign.position.set(0, 2.1, 0);
+      stop.add(sign);
+
+      // ACTUAL STOP NAME
+      const nameTexture = makeStopNameTexture(name);
+
+      const nameBoard = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.72, 0.18),
+        new THREE.MeshBasicMaterial({
+          map: nameTexture,
+          side: THREE.DoubleSide
+        })
+      );
+
+      nameBoard.position.set(0, 2.1, 0.05);
+      stop.add(nameBoard);
+
+      // BUS SYMBOL
+      const busSymbol = new THREE.Mesh(
+        new THREE.BoxGeometry(0.25, 0.19, 0.02),
+        new THREE.MeshStandardMaterial({
+          color: 0x17202a
+        })
+      );
+
+      busSymbol.position.set(0, 1.95, 0.055);
+      stop.add(busSymbol);
+
+      // SHELTER IF RECORDED IN OPENSTREETMAP
+      const hasShelter =
+        getTag('shelter') === 'yes' ||
+        getTag('shelter') === 'covered' ||
+        getTag('amenity') === 'shelter';
+
+      if (hasShelter) {
+
+        const shelter = new THREE.Group();
+
+        // Roof
+        const roof = new THREE.Mesh(
+          new THREE.BoxGeometry(4.2, 0.14, 1.8),
+          roofMaterial
+        );
+
+        roof.position.set(0, 2.45, -0.8);
+        shelter.add(roof);
+
+        // Glass back panel
+        const backGlass = new THREE.Mesh(
+          new THREE.BoxGeometry(4.0, 1.85, 0.045),
+          glassMaterial
+        );
+
+        backGlass.position.set(0, 1.45, -1.65);
+        shelter.add(backGlass);
+
+        // Side glass panels
+        for (const side of [-1, 1]) {
+          const glass = new THREE.Mesh(
+            new THREE.BoxGeometry(0.045, 1.85, 1.5),
+            glassMaterial
+          );
+
+          glass.position.set(side * 2.0, 1.45, -0.8);
+          shelter.add(glass);
+        }
+
+        // Shelter supports
+        for (const x of [-2, 2]) {
+          const support = new THREE.Mesh(
+            new THREE.BoxGeometry(0.09, 2.5, 0.09),
+            poleMaterial
+          );
+
+          support.position.set(x, 1.25, -0.8);
+          shelter.add(support);
+        }
+
+        // Bench
+        const bench = new THREE.Mesh(
+          new THREE.BoxGeometry(2.4, 0.12, 0.45),
+          benchMaterial
+        );
+
+        bench.position.set(0, 0.55, -1.35);
+        shelter.add(bench);
+
+        stop.add(shelter);
+      }
+
+      stop.userData.busStopName = name;
+      busStops.add(stop);
+    }
+
+    for (const feature of geojson.features || []) {
+      addBusStop(feature);
+    }
+
+    scene.add(busStops);
+
+    console.log(
+      'Lausanne bus stops loaded:',
+      busStops.children.length
+    );
+
+  } catch (error) {
+    console.error('Bus stop loading failed:', error);
+  }
+
+
   console.log('New BALDRIVE environment loaded!');
 }
