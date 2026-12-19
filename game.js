@@ -1,5 +1,7 @@
 
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+import { CollalaLoader } from
+  'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/CollaaLoader.js';
 import { createEnvironment } from './environment.js';
 
 // =====================================
@@ -411,3 +413,70 @@ if (driveButton) {
 } else {
   console.error('DRIVE button not found!');
 }
+
+// ========================================
+// BALDRIVE — HESS SWISSTROLLEY 3
+// ========================================
+
+const trolleyLoader = new ColladaLoader();
+
+let swisstrolley = null;
+let trolleyModelReady = false;
+
+const trolleyGroup = new THREE.Group();
+
+scene.add(trolleyGroup);
+
+trolleyLoader.load(
+  './models/swisstrolley3/swisstrolley.dae',
+
+  (collada) => {
+    swisstrolley = collada.scene;
+
+    // Model appearance
+    swisstrolley.traverse((object) => {
+      if (object.isMesh) {
+        object.castShadow = true;
+        object.receiveShadow = true;
+
+        if (object.material) {
+          object.material.side = THREE.DoubleSide;
+        }
+      }
+    });
+
+    // Adjust model size if necessary
+    const box = new THREE.Box3().setFromObject(swisstrolley);
+    const size = box.getSize(new THREE.Vector3());
+
+    const targetLength = 24.7;
+    const scale = targetLength / Math.max(size.x, size.y, size.z);
+
+    swisstrolley.scale.setScalar(scale);
+
+    // Centre model
+    const scaledBox = new THREE.Box3().setFromObject(swisstrolley);
+    const center = scaledBox.getCenter(new THREE.Vector3());
+
+    swisstrolley.position.sub(center);
+
+    trolleyGroup.add(swisstrolley);
+
+    trolleyModelReady = true;
+
+    console.log('HESS Swisstrolley 3 loaded!');
+  },
+
+  (progress) => {
+    if (progress.total) {
+      console.log(
+        'Loading trolley:',
+        Math.round(progress.loaded / progress.total * 100) + '%'
+      );
+    }
+  },
+
+  (error) => {
+    console.error('Could not load Swisstrolley:', error);
+  }
+);
