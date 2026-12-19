@@ -4,7 +4,7 @@ import { ColladaLoader } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/exampl
 import { createEnvironment } from './environment.js';
 
 // ========================================
-// BALDRIVE — CONFIGURATION
+// BALDRIVE CONFIGURATION
 // ========================================
 
 const MODEL_PATH = './models/3d-model.dae';
@@ -25,7 +25,7 @@ const FRICTION = 0.8;
 let gameStarted = false;
 
 // ========================================
-// LOAD HESS SWISSTROLLEY 3
+// LOAD AND PREPARE TROLLEY
 // ========================================
 
 async function loadSwisstrolley() {
@@ -33,105 +33,132 @@ async function loadSwisstrolley() {
 
     const loader = new ColladaLoader();
     const collada = await loader.loadAsync(MODEL_PATH);
-    const model = collada.scene;
 
-    // Fallback material for meshes without an assigned material.
-    const fallbackMaterial = new THREE.MeshStandardMaterial({
-        color: 0xd9dfe5,
-        metalness: 0.15,
-        roughness: 0.65,
-        side: THREE.DoubleSide
-    });
+    const originalModel = collada.scene;
+
+    if (!originalModel || originalModel.children.length === 0) {
+        throw new Error('The Collada model contains no visible objects.');
+    }
+
+    // Preserve the original model hierarchy.
+    const model = originalModel;
+
+    // Apply materials only where necessary.
+    let meshCount = 0;
 
     model.traverse(object => {
         if (!object.isMesh) return;
 
+        meshCount++;
+
+        console.log('Inspecting mesh:', object.name);
+
+        object.visible = true;
         object.castShadow = true;
         object.receiveShadow = true;
 
+        if (!object.geometry || !object.geometry.attributes.position) {
+            console.warn('Mesh has no position geometry:', object.name);
+            return;
+        }
+
+        // Keep original materials whenever possible.
         if (!object.material) {
-            object.material = fallbackMaterial;
-        } else if (Array.isArray(object.material)) {
-            object.material.forEach(material => {
-                if (material) {
-                    material.side = THREE.DoubleSide;
-                }
+            object.material = new THREE.MeshStandardMaterial({
+                color: 0xcbd5df,
+                roughness: 0.75,
+                metalness: 0.1,
+                side: THREE.DoubleSide
             });
-        } else {
-            object.material.side = THREE.DoubleSide;
         }
+
+        const materials = Array.isArray(object.material)
+            ? object.material
+            : [object.material];
+
+        materials.forEach(material => {
+            if (!material) return;
+            material.side = THREE.DoubleSide;
+            material.needsUpdate = true;
+        });
+
+        console.log(
+            'Geometry vertices:',
+            object.geometry.attributes.position.count
+        );
     });
 
-    console.log('SWISSTROLLEY MODEL INSPECTION');
+    console.log('Total meshes:', meshCount);
 
-    model.traverse(object => {
-        if (object.isMesh) {
-            console.log(
-                'Mesh:',
-                object.name,
-                'Material:',
-                object.material?.name || 'Fallback material'
-            );
-        }
-    });
+    if (meshCount === 0) {
+        throw new Error('No mesh objects were found in the trolley model.');
+    }
 
-    // Put the model inside a clean vehicle group.
+    // ====================================
+    // CORRECT MODEL ORIENTATION
+    // ====================================
+
     const vehicle = new THREE.Group();
     vehicle.name = 'HESS Swisstrolley 3';
+
     vehicle.add(model);
 
     vehicle.updateMatrixWorld(true);
 
-    // Inspect original dimensions.
     let bounds = new THREE.Box3().setFromObject(vehicle);
+
     let size = bounds.getSize(new THREE.Vector3());
 
-    console.log('Original dimensions:', size);
+    console.log('Original model dimensions:', size);
 
-    // The original model's longest horizontal axis determines its length.
-    // X-long models are rotated to face along Z.
+    // Rotate the model so its longest horizontal axis is Z.
     if (size.x > size.z) {
         model.rotation.y = Math.PI / 2;
     }
 
     vehicle.updateMatrixWorld(true);
 
-    // Recalculate dimensions AFTER orientation.
     bounds = new THREE.Box3().setFromObject(vehicle);
     size = bounds.getSize(new THREE.Vector3());
 
-    // Scale the complete vehicle group to exactly 18.5 metres long.
-    const horizontalLength = Math.max(size.x, size.z);
+    // ====================================
+    // CORRECT SCALING
+    // ====================================
 
-    if (horizontalLength <= 0 || !Number.isFinite(horizontalLength)) {
-        throw new Error('Invalid trolley model dimensions.');
+    const originalLength = Math.max(size.x, size.z);
+
+    if (!Number.isFinite(originalLength) || originalLength <= 0) {
+        throw new Error('Invalid model dimensions.');
     }
 
-    const scale = MODEL_LENGTH / horizontalLength;
+    const scale = MODEL_LENGTH / originalLength;
+
     vehicle.scale.setScalar(scale);
 
     vehicle.updateMatrixWorld(true);
 
-    // Calculate correctly scaled bounds.
     bounds = new THREE.Box3().setFromObject(vehicle);
     size = bounds.getSize(new THREE.Vector3());
 
-    // Centre the trolley horizontally and put its lowest point on the ground.
+    // Centre horizontally.
     const center = bounds.getCenter(new THREE.Vector3());
 
-    vehicle.position.x -= center.x;
-    vehicle.position.y -= bounds.min.y;
-    vehicle.position.z -= center.z;
+    vehicle.position.x = -center.x;
+    vehicle.position.z = -center.z;
+
+    // Place lowest point at ground level.
+    vehicle.position.y = -bounds.min.y;
 
     vehicle.updateMatrixWorld(true);
 
-    // Final dimensions.
     bounds = new THREE.Box3().setFromObject(vehicle);
     size = bounds.getSize(new THREE.Vector3());
 
-    vehicle.userData.length = size.z;
-    vehicle.userData.width = size.x;
-    vehicle.userData.height = size.y;
+    console.log('FINAL TROLLEY DIMENSIONS:', {
+        length: size.z,
+        width: size.x,
+        height: size.y
+    });
 
     // ====================================
     // INDICATOR LIGHTS
@@ -144,8 +171,7 @@ async function loadSwisstrolley() {
             const material = new THREE.MeshStandardMaterial({
                 color: 0xff9900,
                 emissive: 0xff7700,
-                emissiveIntensity: 0,
-                toneMapped: false
+                emissiveIntensity: 0
             });
 
             const light = new THREE.Mesh(
@@ -155,7 +181,7 @@ async function loadSwisstrolley() {
 
             light.position.set(
                 x * size.x * 0.38,
-                Math.max(0.6, size.y * 0.45),
+                size.y * 0.45,
                 z * (size.z / 2 + 0.03)
             );
 
@@ -169,10 +195,9 @@ async function loadSwisstrolley() {
     }
 
     vehicle.userData.indicators = indicators;
-
-    console.log('HESS Swisstrolley 3 loaded!');
-    console.log('Corrected dimensions:', size);
-    console.log('Applied scale:', scale);
+    vehicle.userData.length = size.z;
+    vehicle.userData.width = size.x;
+    vehicle.userData.height = size.y;
 
     return vehicle;
 }
@@ -184,10 +209,7 @@ async function loadSwisstrolley() {
 async function createGaragePreview() {
     const container = document.getElementById('garage-preview');
 
-    if (!container) {
-        console.error('garage-preview element not found!');
-        return;
-    }
+    if (!container) return;
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x18283b);
@@ -211,11 +233,10 @@ async function createGaragePreview() {
 
     container.appendChild(renderer.domElement);
 
-    scene.add(new THREE.AmbientLight(0xffffff, 1.5));
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x667788, 2));
 
     const light = new THREE.DirectionalLight(0xffffff, 2.5);
-    light.position.set(8, 12, 8);
-    light.castShadow = true;
+    light.position.set(10, 15, 10);
     scene.add(light);
 
     const floor = new THREE.Mesh(
@@ -225,43 +246,38 @@ async function createGaragePreview() {
 
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = -0.03;
-    floor.receiveShadow = true;
     scene.add(floor);
 
     try {
         const trolley = await loadSwisstrolley();
+
         scene.add(trolley);
 
-        const size = new THREE.Vector3(
-            trolley.userData.width,
-            trolley.userData.height,
-            trolley.userData.length
-        );
+        const size = trolley.userData;
 
-        const distance = Math.max(size.x, size.z) * 1.4;
+        const distance = 27;
 
         camera.position.set(
-            distance * 0.75,
-            Math.max(size.y * 1.3, distance * 0.5),
-            distance * 0.85
+            distance,
+            13,
+            distance
         );
 
-        camera.lookAt(0, size.y / 2, 0);
+        camera.lookAt(0, size.height / 2, 0);
 
         function animatePreview() {
             if (!container.isConnected) return;
 
             requestAnimationFrame(animatePreview);
 
-            trolley.rotation.y += 0.0025;
-
+            trolley.rotation.y += 0.002;
             renderer.render(scene, camera);
         }
 
         animatePreview();
 
     } catch (error) {
-        console.error('Garage trolley loading failed:', error);
+        console.error('Garage preview failed:', error);
     }
 }
 
@@ -272,29 +288,19 @@ async function createGaragePreview() {
 function createMiniMap() {
     const element = document.getElementById('minimap');
 
-    if (!element) {
-        console.warn('Minimap element not found.');
-        return null;
-    }
-
-    if (typeof L === 'undefined') {
-        console.error('Leaflet has not been loaded!');
-        return null;
-    }
+    if (!element || typeof L === 'undefined') return null;
 
     if (window.baldriveMiniMap) {
         window.baldriveMiniMap.invalidateSize();
         return window.baldriveMiniMap;
     }
 
-    if (element._leaflet_id) {
-        console.error('Minimap was initialized elsewhere.');
-        return null;
-    }
+    if (element._leaflet_id) return null;
 
-    const map = L.map(element, {
-        zoomControl: true
-    }).setView([ORIGIN_LAT, ORIGIN_LON], 15);
+    const map = L.map(element).setView(
+        [ORIGIN_LAT, ORIGIN_LON],
+        15
+    );
 
     L.tileLayer(
         'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
@@ -315,6 +321,7 @@ function createMiniMap() {
 
 async function startGame() {
     if (gameStarted) return;
+
     gameStarted = true;
 
     let renderer;
@@ -332,18 +339,14 @@ async function startGame() {
             2000
         );
 
-        camera.position.set(0, 7, 16);
-
         renderer = new THREE.WebGLRenderer({ antialias: true });
 
         renderer.setSize(window.innerWidth, window.innerHeight);
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
         renderer.shadowMap.enabled = true;
-        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
         document.body.appendChild(renderer.domElement);
 
-        // Lighting
         scene.add(new THREE.HemisphereLight(0xffffff, 0x667788, 1.5));
 
         const sunlight = new THREE.DirectionalLight(0xffffff, 2);
@@ -351,20 +354,20 @@ async function startGame() {
         sunlight.castShadow = true;
         scene.add(sunlight);
 
-        // Lausanne environment
         console.log('Loading Lausanne environment...');
+
         await createEnvironment(scene);
+
         console.log('Lausanne environment loaded.');
 
-        // Load trolley
         const trolley = await loadSwisstrolley();
+
         scene.add(trolley);
 
         const car = trolley;
 
-        // ====================================
-        // MINIMAP MARKER
-        // ====================================
+        // Start at the origin.
+        car.position.set(0, 0, 0);
 
         const miniMap = createMiniMap();
 
@@ -401,7 +404,7 @@ async function startGame() {
         }
 
         // ====================================
-        // KEYBOARD CONTROLS
+        // CONTROLS
         // ====================================
 
         const keys = {};
@@ -441,15 +444,15 @@ async function startGame() {
         window.addEventListener('keydown', onKeyDown);
         window.addEventListener('keyup', onKeyUp);
 
-        // ====================================
-        // SPEED DISPLAY
-        // ====================================
-
         const speedDisplay = document.getElementById('speed');
 
         // ====================================
-        // GAME LOOP
+        // CAMERA
         // ====================================
+
+        const busHeight = trolley.userData.height;
+
+        camera.position.set(0, busHeight + 7, 18);
 
         const clock = new THREE.Clock();
 
@@ -499,16 +502,15 @@ async function startGame() {
                 }
             }
 
-            // Move trolley
             car.translateZ(-speed * delta);
 
             // Follow camera
-            const followDistance = 16;
+            const followDistance = 20;
 
             const targetCamera = new THREE.Vector3(
                 car.position.x +
                     Math.sin(car.rotation.y) * followDistance,
-                car.position.y + 7,
+                car.position.y + busHeight + 7,
                 car.position.z +
                     Math.cos(car.rotation.y) * followDistance
             );
@@ -519,11 +521,10 @@ async function startGame() {
             );
 
             const lookTarget = car.position.clone();
-            lookTarget.y += 2.5;
+            lookTarget.y += busHeight * 0.55;
 
             camera.lookAt(lookTarget);
 
-            // Speedometer
             if (speedDisplay) {
                 speedDisplay.textContent = Math.round(
                     Math.abs(speed) * 3.6
@@ -554,10 +555,7 @@ async function startGame() {
 
         animate();
 
-        // ====================================
-        // RESIZE
-        // ====================================
-
+        // Resize
         function onResize() {
             camera.aspect = window.innerWidth / window.innerHeight;
             camera.updateProjectionMatrix();
@@ -572,15 +570,9 @@ async function startGame() {
 
         window.addEventListener('resize', onResize);
 
-        // ====================================
-        // LOADING COMPLETE
-        // ====================================
-
         const loading = document.getElementById('loading');
 
-        if (loading) {
-            loading.style.display = 'none';
-        }
+        if (loading) loading.style.display = 'none';
 
         console.log('BALDRIVE is ready!');
 
@@ -611,9 +603,7 @@ if (driveButton) {
         try {
             const garage = document.getElementById('garage-screen');
 
-            if (garage) {
-                garage.style.display = 'none';
-            }
+            if (garage) garage.style.display = 'none';
 
             await startGame();
 
@@ -622,9 +612,7 @@ if (driveButton) {
 
             const garage = document.getElementById('garage-screen');
 
-            if (garage) {
-                garage.style.display = 'flex';
-            }
+            if (garage) garage.style.display = 'flex';
 
             driveButton.disabled = false;
         }
