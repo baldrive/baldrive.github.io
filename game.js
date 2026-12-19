@@ -16,7 +16,6 @@ const ORIGIN_LON = 6.63;
 const METERS_PER_DEGREE = 111320;
 const LONGITUDE_SCALE = Math.cos(ORIGIN_LAT * Math.PI / 180);
 
-// Vehicle speed is measured in metres per second.
 const MAX_SPEED = 14;
 const MAX_REVERSE = 4;
 const ACCELERATION = 2.2;
@@ -30,12 +29,19 @@ let gameStarted = false;
 // ========================================
 
 async function loadSwisstrolley() {
-    const loader = new ColladaLoader();
-
     console.log('Loading HESS Swisstrolley 3...');
 
+    const loader = new ColladaLoader();
     const collada = await loader.loadAsync(MODEL_PATH);
     const model = collada.scene;
+
+    // Fallback material for meshes without an assigned material.
+    const fallbackMaterial = new THREE.MeshStandardMaterial({
+        color: 0xd9dfe5,
+        metalness: 0.15,
+        roughness: 0.65,
+        side: THREE.DoubleSide
+    });
 
     model.traverse(object => {
         if (!object.isMesh) return;
@@ -43,16 +49,19 @@ async function loadSwisstrolley() {
         object.castShadow = true;
         object.receiveShadow = true;
 
-        if (Array.isArray(object.material)) {
+        if (!object.material) {
+            object.material = fallbackMaterial;
+        } else if (Array.isArray(object.material)) {
             object.material.forEach(material => {
-                material.side = THREE.DoubleSide;
+                if (material) {
+                    material.side = THREE.DoubleSide;
+                }
             });
-        } else if (object.material) {
+        } else {
             object.material.side = THREE.DoubleSide;
         }
     });
 
-    // Inspect model
     console.log('SWISSTROLLEY MODEL INSPECTION');
 
     model.traverse(object => {
@@ -61,47 +70,73 @@ async function loadSwisstrolley() {
                 'Mesh:',
                 object.name,
                 'Material:',
-                object.material?.name
+                object.material?.name || 'Fallback material'
             );
         }
     });
 
-    // Calculate model dimensions
-    const originalBounds = new THREE.Box3().setFromObject(model);
-    const originalSize = originalBounds.getSize(new THREE.Vector3());
+    // Put the model inside a clean vehicle group.
+    const vehicle = new THREE.Group();
+    vehicle.name = 'HESS Swisstrolley 3';
+    vehicle.add(model);
 
-    console.log('Original dimensions:', originalSize);
+    vehicle.updateMatrixWorld(true);
 
-    // Scale the model to realistic bus length
-    const horizontalLength = Math.max(originalSize.x, originalSize.z);
-    const scale = MODEL_LENGTH / horizontalLength;
+    // Inspect original dimensions.
+    let bounds = new THREE.Box3().setFromObject(vehicle);
+    let size = bounds.getSize(new THREE.Vector3());
 
-    model.scale.setScalar(scale);
+    console.log('Original dimensions:', size);
 
-    // Centre the model and put its wheels on the ground
-    const scaledBounds = new THREE.Box3().setFromObject(model);
-    const center = scaledBounds.getCenter(new THREE.Vector3());
-
-    model.position.x -= center.x;
-    model.position.z -= center.z;
-    model.position.y -= scaledBounds.min.y;
-
-    // If the longest axis was X, rotate it to face along Z
-    if (originalSize.x > originalSize.z) {
+    // The original model's longest horizontal axis determines its length.
+    // X-long models are rotated to face along Z.
+    if (size.x > size.z) {
         model.rotation.y = Math.PI / 2;
     }
 
-    const vehicle = new THREE.Group();
-    vehicle.add(model);
+    vehicle.updateMatrixWorld(true);
 
-    // Get dimensions after orientation
-    const bounds = new THREE.Box3().setFromObject(vehicle);
-    const size = bounds.getSize(new THREE.Vector3());
+    // Recalculate dimensions AFTER orientation.
+    bounds = new THREE.Box3().setFromObject(vehicle);
+    size = bounds.getSize(new THREE.Vector3());
+
+    // Scale the complete vehicle group to exactly 18.5 metres long.
+    const horizontalLength = Math.max(size.x, size.z);
+
+    if (horizontalLength <= 0 || !Number.isFinite(horizontalLength)) {
+        throw new Error('Invalid trolley model dimensions.');
+    }
+
+    const scale = MODEL_LENGTH / horizontalLength;
+    vehicle.scale.setScalar(scale);
+
+    vehicle.updateMatrixWorld(true);
+
+    // Calculate correctly scaled bounds.
+    bounds = new THREE.Box3().setFromObject(vehicle);
+    size = bounds.getSize(new THREE.Vector3());
+
+    // Centre the trolley horizontally and put its lowest point on the ground.
+    const center = bounds.getCenter(new THREE.Vector3());
+
+    vehicle.position.x -= center.x;
+    vehicle.position.y -= bounds.min.y;
+    vehicle.position.z -= center.z;
+
+    vehicle.updateMatrixWorld(true);
+
+    // Final dimensions.
+    bounds = new THREE.Box3().setFromObject(vehicle);
+    size = bounds.getSize(new THREE.Vector3());
 
     vehicle.userData.length = size.z;
     vehicle.userData.width = size.x;
+    vehicle.userData.height = size.y;
 
-    // Add functional indicator lights
+    // ====================================
+    // INDICATOR LIGHTS
+    // ====================================
+
     const indicators = [];
 
     for (const x of [-1, 1]) {
@@ -125,6 +160,7 @@ async function loadSwisstrolley() {
             );
 
             vehicle.add(light);
+
             indicators.push({
                 mesh: light,
                 side: x < 0 ? 'left' : 'right'
@@ -135,7 +171,8 @@ async function loadSwisstrolley() {
     vehicle.userData.indicators = indicators;
 
     console.log('HESS Swisstrolley 3 loaded!');
-    console.log('Final dimensions:', size);
+    console.log('Corrected dimensions:', size);
+    console.log('Applied scale:', scale);
 
     return vehicle;
 }
@@ -159,15 +196,16 @@ async function createGaragePreview() {
         45,
         container.clientWidth / Math.max(container.clientHeight, 1),
         0.1,
-        200
+        500
     );
-
-    camera.position.set(9, 5, 11);
-    camera.lookAt(0, 2, 0);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
 
-    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setSize(
+        container.clientWidth,
+        Math.max(container.clientHeight, 1)
+    );
+
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
 
@@ -194,13 +232,18 @@ async function createGaragePreview() {
         const trolley = await loadSwisstrolley();
         scene.add(trolley);
 
-        const bounds = new THREE.Box3().setFromObject(trolley);
-        const size = bounds.getSize(new THREE.Vector3());
+        const size = new THREE.Vector3(
+            trolley.userData.width,
+            trolley.userData.height,
+            trolley.userData.length
+        );
+
+        const distance = Math.max(size.x, size.z) * 1.4;
 
         camera.position.set(
-            size.z * 0.65,
-            size.y * 0.8 + 3,
-            size.z * 0.85
+            distance * 0.75,
+            Math.max(size.y * 1.3, distance * 0.5),
+            distance * 0.85
         );
 
         camera.lookAt(0, size.y / 2, 0);
@@ -211,6 +254,7 @@ async function createGaragePreview() {
             requestAnimationFrame(animatePreview);
 
             trolley.rotation.y += 0.0025;
+
             renderer.render(scene, camera);
         }
 
@@ -238,16 +282,13 @@ function createMiniMap() {
         return null;
     }
 
-    // Reuse an existing map instead of initializing it twice
     if (window.baldriveMiniMap) {
         window.baldriveMiniMap.invalidateSize();
         return window.baldriveMiniMap;
     }
 
     if (element._leaflet_id) {
-        console.error(
-            'Minimap was initialized elsewhere. Store its map as window.baldriveMiniMap.'
-        );
+        console.error('Minimap was initialized elsewhere.');
         return null;
     }
 
@@ -310,12 +351,12 @@ async function startGame() {
         sunlight.castShadow = true;
         scene.add(sunlight);
 
-        // Load Lausanne environment
+        // Lausanne environment
         console.log('Loading Lausanne environment...');
         await createEnvironment(scene);
         console.log('Lausanne environment loaded.');
 
-        // Load actual trolley model
+        // Load trolley
         const trolley = await loadSwisstrolley();
         scene.add(trolley);
 
@@ -364,7 +405,6 @@ async function startGame() {
         // ====================================
 
         const keys = {};
-
         let speed = 0;
 
         let indicator = 'off';
@@ -378,10 +418,7 @@ async function startGame() {
         function onKeyDown(event) {
             const key = event.key.toLowerCase();
 
-            if (
-                key === ' ' ||
-                key.startsWith('arrow')
-            ) {
+            if (key === ' ' || key.startsWith('arrow')) {
                 event.preventDefault();
             }
 
@@ -416,10 +453,8 @@ async function startGame() {
 
         const clock = new THREE.Clock();
 
-        let animationFrame;
-
         function animate() {
-            animationFrame = requestAnimationFrame(animate);
+            requestAnimationFrame(animate);
 
             const delta = Math.min(clock.getDelta(), 0.05);
 
@@ -429,7 +464,6 @@ async function startGame() {
             } else if (keys.s || keys.arrowdown) {
                 speed -= BRAKING * delta;
             } else {
-                // Rolling resistance
                 if (speed > 0) {
                     speed = Math.max(0, speed - FRICTION * delta);
                 } else if (speed < 0) {
@@ -479,14 +513,17 @@ async function startGame() {
                     Math.cos(car.rotation.y) * followDistance
             );
 
-            camera.position.lerp(targetCamera, 1 - Math.pow(0.001, delta));
+            camera.position.lerp(
+                targetCamera,
+                1 - Math.pow(0.001, delta)
+            );
 
             const lookTarget = car.position.clone();
             lookTarget.y += 2.5;
 
             camera.lookAt(lookTarget);
 
-            // Speedometer in km/h
+            // Speedometer
             if (speedDisplay) {
                 speedDisplay.textContent = Math.round(
                     Math.abs(speed) * 3.6
