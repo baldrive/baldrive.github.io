@@ -432,6 +432,21 @@ trolleyLoader.load(
 
   (collada) => {
     swisstrolley = collada.scene;
+    console.log("SWISSTROLLEY MODEL INSPECTION");
+
+swisstrolley.traverse((object) => {
+  if (object.isMesh) {
+    console.log(
+      "Mesh:",
+      object.name,
+      "Materials:",
+      object.material?.name
+    );
+  }
+});
+
+const modelBounds = new THREE.Box3().setFromObject(swisstrolley);
+console.log("Dimensions:", modelBounds.getSize(new THREE.Vector3()));
 
     // Model appearance
     swisstrolley.traverse((object) => {
